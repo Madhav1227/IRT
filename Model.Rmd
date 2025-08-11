@@ -1,0 +1,301 @@
+---
+title: "Item Response Theory- Madhav Mohan"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+
+First, I will develop an IRT model for unidimensional dichotomous data ranging from 1-3 PL models, check them and determine which one is the best. I will also interpret different factors that I use in my model and make decisions accordingly. 
+
+```{r cars, include= FALSE, echo=FALSE}
+#loading all required packages 
+library(haven)
+library(knitr)
+library(tidyverse)
+library(broom)
+library(vroom)
+library(kableExtra)
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+library(purrr)
+library(grid)
+library(wordbankr)
+library(msm)
+library(ltm)
+library(feather)
+library(mirt)
+library(eRm)
+library(ltm)
+library(difR)
+library(psych)
+library(Gifi)
+```
+
+## Loading dichotomous data 
+
+The Verbal Aggression data set comes from Vansteelandt (2000) and is made of the responses of 316 subjects (243 women and 73 men) to a questionnaire of 24 items, about verbal aggression. All items describe a frustrating situation together with a verbal aggression response. A correct answer responses is coded as 0 and 1, a value of one meaning that the subject would (want to) respond to the frustrating situation in an aggressive way. In addition, the Trait Anger score (Spielberger, 1988) was computed for each subject.
+
+The verbal matrix consists of 316 rows (one per subject) and 26 columns.
+
+The first 24 columns hold the responses to the dichotomously scored items. The 25th column holds the trait anger score for each subject. The 26th column is vector of the group membership; values 0 and 1 refer to women and men, respectively.
+
+Each item name starts with S followed by a value between 1 and 4, referring to one of the situations below:
+
+S1: A bus fails to stop for me.
+
+S2: I miss a train because a clerk gave me faulty information.
+
+S3: The grocery store closes just as I am about to enter.
+
+S4: The operator disconnects me when I had used up my last 10 cents for a call.
+
+The second part of the name is either Want or Do, and indicates whether the subject wanted to respond to the situation or actually did respond.
+
+The third part of the name is one of the possible aggressive responses, either Curse, Scold or Shout.
+
+For example, item S1WantShout refers to the sentence: "a bus fails to stop for me. I want to shout". The corresponding item response is 1 if the subject agrees with that sentence, and 0 if not.
+
+Source: https://rdrr.io/cran/difR/man/verbal.html
+
+```{r pressure, echo=FALSE}
+data(verbal, package = "difR")
+```
+
+
+## Refining data
+
+Picking only 'do' data as to represent a more accurate measure of aggression, while also honing in on the unidimensional trait being measured.  
+
+```{r}
+verbal_data <- verbal[, 13:24]
+head(verbal_data)
+
+#data for gender split 
+
+verbal_gen <- verbal[, 13:26]
+verbal_gen <- verbal_gen[,-12]
+```
+EDA
+
+Data overview
+```{r, message = FALSE}
+verbal_data %>% 
+  apply(2, mean) %>% 
+  enframe() %>% 
+  mutate(animal = fct_reorder(name, value)) %>% 
+  ggplot(aes(x = animal, y = value)) +
+  geom_col() +
+  coord_flip() +
+  scale_y_continuous(labels = scales::percent) +
+  labs(
+    y = "Percent of people that react", x = "Items", title = "Data Overview"
+  )
+```
+
+We fit the 1PL model
+
+```{r}
+#fit 1 PL model 
+fitrasch1 <- RM(verbal_data)
+fitrasch1
+```
+
+We conduct LR test and Graphical Model Check to check three assumptions for IRT Model.
+
+```{r}
+#LR test
+gender<-factor(verbal_gen$Gender<=median(verbal_gen$Gender))
+fitLR<-LRtest(fitrasch1,gender) 
+fitLR
+```
+Graphical Model Check 
+
+```{r}
+plotGOF(fitLR,ctrline=list(col="gray"),conf=list(),  tlab = "number",
+        xlab = "Women", ylab = "Men")
+
+```
+The insignificant result from LR test indicate that our model fits. 
+
+We fit 1-3PL Models 
+
+#1PL
+
+```{r}
+verbal_1 <- rasch(verbal_data,constraint = cbind(length(verbal_data) + 1, 1))
+summary(verbal_1)
+```
+
+#2PL 
+
+```{r}
+verbal_2 <- ltm(verbal_data ~ z1, IRT.param = TRUE)
+summary(verbal_2)
+```
+
+Now we fit a 3PL model 
+
+#3PL
+
+```{r}
+verbal_3 <- tpm(verbal_data, type = "rasch", max.guessing = 1)
+summary(verbal_3)
+```
+
+Now we compare the 3 models
+
+```{r}
+anova(verbal_1, verbal_2)
+anova(verbal_2, verbal_3)
+```
+
+From these results we determine that the 2PL model is the best
+
+Now we interpret results for this model
+
+```{r}
+round(coef(verbal_2, order = TRUE), 2)
+```
+
+
+Graphical Representation of 2PL Model
+```{r}
+#ICC
+plot(verbal_2, legend = TRUE, cx = "bottomright", lwd = 2, 
+     cex.main = 1.5, cex.lab = 1.3, cex = 0.6)
+
+#Item Information Curve
+plot(verbal_2, type = "IIC",legend = TRUE, items = NULL, lwd = 2, 
+     cex.main = 1.5, cex.lab = 1.3) #items = NULL to plot all items 
+#TIC
+plot(verbal_2, type = "IIC", items = 0, lwd = 2,
+     cex.main = 1.5, cex.lab = 1.3) #items = NULL to plot Item Information Curve
+```
+
+Graphing ICCs and IICs for the paper
+
+```{r}
+plot(verbal_2, type = "ICC", items = c(1,2,7,9), legend = TRUE) #ICCcurves
+plot(verbal_2, type = "IIC", items = c(1,5,9), legend = TRUE) #IIC
+```
+
+Comparing discrimination and difficulty for our 2PL model 
+
+```{r}
+coef(verbal_2, simplify = TRUE) %>%
+  as_tibble() %>% 
+  mutate(item = row.names(coef(verbal_2, simplify = TRUE))) %>% 
+  ggplot(aes(x = Dffclt  , y = Dscrmn)) +
+  geom_point(size = 3) +
+  ggrepel::geom_text_repel(aes(label = item), size = 6) +
+  labs(
+    x = "Difficulty",
+    y = "Discrimination",
+    title = "Discrimination vs Difficulty"
+  ) +
+  theme_light(
+  )
+```
+
+
+
+```{r}
+tibble(
+  sum = seq(-4, 4, 0.1),
+) %>% 
+  mutate(p = logistic(sum)) %>% 
+  ggplot(aes(x = sum, y = p)) +
+  geom_path(size = 3) +
+  scale_y_continuous(labels = scales::percent) +
+  labs(
+    x = "Person ability",
+    y = "Probability of correct response",
+    title = "Item Characteristic Curve"
+  )
+```
+
+
+
+```{r}
+
+different_item_easiness <- 
+  tibble(
+    ability = seq(-6, 6, 0.1)
+  ) %>% 
+  mutate(
+    `difficulty = 2` = logistic(ability + -2),
+    `difficulty = 0` = logistic(ability + 0),
+    `difficulty = -2` = logistic(ability + 2)
+  ) %>% 
+  gather(item, p, -ability) %>% 
+  mutate(
+    item = factor(item, levels = c("difficulty = -2", "easiness = 1", "difficulty = 0", "easiness = -1", "difficulty = 2"))
+  ) %>% 
+  ggplot(aes(x = ability, y = p, color = item)) +
+  geom_path(aes(group = item), size = 2) +
+  scale_y_continuous(labels = scales::percent) +
+  labs(
+    x = "Person ability",
+    y = "Probability of correct response",
+    title = "Item Difficulty"
+  ) +
+  theme(legend.position = "bottom")
+different_item_easiness
+```
+
+```{r, out.width= 600}
+different_item_disc <- 
+  tibble(
+    ability = seq(-6, 6, 0.1)
+  ) %>% 
+  mutate(
+    `discrimination = 0.5` = logistic(0.5 * ability),
+    `discrimination = 1` = logistic(1 * ability),
+    `discrimination = 3` = logistic(3 * ability)
+  ) %>% 
+  gather(item, p, -ability) %>% 
+  mutate(
+    item = 
+      factor(
+        item, 
+        levels = c("discrimination = 0.5", "discrimination = 1", "discrimination = 3")
+      )
+  ) %>% 
+  ggplot(aes(x = ability, y = p, color = item)) +
+  geom_path(aes(group = item), size = 2) +
+  scale_y_continuous(labels = scales::percent) +
+  labs(
+    x = "Person ability",
+    y = "Probability of correct response",
+    title = "Item Discrimination",
+    subtitle = "All items have easiness = 0"
+  ) +
+  theme(legend.position = "bottom")
+different_item_disc
+```
+
+```{r, out.width = 450}
+different_item_3pl <- 
+  tibble(
+    ability = seq(-6, 6, 0.1)
+  ) %>% 
+  mutate(
+    `high guessablity` = 0.4 + 0.6 * logistic(0.75 * ability - 1.5),
+    `low guessablity` = 0.1 + 0.9 * logistic(2 * ability + 1.5)
+  ) %>% 
+  gather(item, p, -ability) %>% 
+  ggplot(aes(x = ability, y = p, color = item)) +
+  geom_path(aes(group = item), size = 2) +
+  scale_y_continuous(labels = scales::percent) +
+  labs(
+    x = "Person ability",
+    y = "Probability of correct response",
+    title = "Item Guessability"
+  ) +
+  theme(legend.position = "bottom")
+different_item_3pl
+```

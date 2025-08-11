@@ -1,0 +1,407 @@
+---
+title: "Comps"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+ms joseph - nya
+xavier - husband
+laurie - white 
+o-marie - guy
+jasmine -gf
+colden - president 
+dun - security
+
+#### Explain every choice to use something or not 
+
+
+## Comps Coding
+
+First, I will develop an IRT model for unidimensional dichotomous data ranging from 1-3 PL models, check them and determine which one is the best. I will also interpret different factors that I use in my model and make decisions accordingly. 
+
+```{r cars}
+#loading all required packages 
+library(haven)
+library(knitr)
+library(tidyverse)
+library(broom)
+library(vroom)
+library(kableExtra)
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+library(purrr)
+library(grid)
+library(wordbankr)
+library(msm)
+library(ltm)
+library(feather)
+library(mirt)
+library(eRm)
+library(ltm)
+library(difR)
+library(psych)
+library(Gifi)
+```
+
+## Loading dichotomous data 
+
+The Verbal Aggression data set comes from Vansteelandt (2000) and is made of the responses of 316 subjects (243 women and 73 men) to a questionnaire of 24 items, about verbal aggression. All items describe a frustrating situation together with a verbal aggression response. A correct answer responses is coded as 0 and 1, a value of one meaning that the subject would (want to) respond to the frustrating situation in an aggressive way. In addition, the Trait Anger score (Spielberger, 1988) was computed for each subject.
+
+The verbal matrix consists of 316 rows (one per subject) and 26 columns.
+
+The first 24 columns hold the responses to the dichotomously scored items. The 25th column holds the trait anger score for each subject. The 26th column is vector of the group membership; values 0 and 1 refer to women and men, respectively.
+
+Each item name starts with S followed by a value between 1 and 4, referring to one of the situations below:
+
+S1: A bus fails to stop for me.
+
+S2: I miss a train because a clerk gave me faulty information.
+
+S3: The grocery store closes just as I am about to enter.
+
+S4: The operator disconnects me when I had used up my last 10 cents for a call.
+
+The second part of the name is either Want or Do, and indicates whether the subject wanted to respond to the situation or actually did respond.
+
+The third part of the name is one of the possible aggressive responses, either Curse, Scold or Shout.
+
+For example, item S1WantShout refers to the sentence: "a bus fails to stop for me. I want to shout". The corresponding item response is 1 if the subject agrees with that sentence, and 0 if not.
+
+Source: https://rdrr.io/cran/difR/man/verbal.html
+
+```{r pressure, echo=FALSE}
+data(verbal, package = "difR")
+descript(verbal)
+verbal_gen <- verbal[, 13:26]
+verbal_gen <- verbal_gen[,-12]
+
+```
+
+I have spent almost 90% of my time looking at external sources to get a better understanding of IRT. 
+mention in the discussion that we dont actually see the these assumptions being checked 
+make sure I discuss the key sections from the assigned readings
+
+three assumptions 
+- uni dimdensional
+- parallel ICC
+- local independence 
+
+## Refining data
+Picking only 'do' data as to represent a more accurate measure of aggression, while also honing in on the unidimensional trait being measured.  
+
+```{r}
+verbal_data <- verbal[, 13:24]
+head(verbal_data)
+```
+“Still, we need to verify whether the model fits, otherwise the interpretation of these parameters is meaningless. A good strategy is to apply the LR-test proposed by Andersen (1973) , which is based on the following idea. Rasch measurement implies that the item parameters have to be invariant across person subgroups (measurement invariance ). Therefore, for the Rasch model to fit, the “item parameters based on separate subgroup fits have to be approximately the same. This needs to hold for any subgroup split. For instance, we can split the sample according to a median or mean split based on the number of items solved or, even better, perform the split according to one or multiple binary covariates. Here we use time as external splitting variable
+
+“It gives an insignificant result which implies that the likelihoods do not differ across the two groups. The model does fit.  We can explore this question in detail using a Wald test with the same split criterion:
+the LR-test works well for detecting violations of unidimensionality and parallel ICC violations.”
+“Based on the nonsignificant result from above, we can conclude that these assumptions are not violated.”
+
+
+
+```{r}
+fitrasch1<-RM(verbal_data)
+fitrasch1
+timecat<-factor(verbal_gen$Gender<=median(verbal_gen$Gender))
+fitLR<-LRtest(fitrasch1,timecat) 
+fitLR
+```
+Therefore, for the Rasch model to fit, the “item parameters based on separate subgroup fits have to be approximately the same.
+
+If the parameters were exactly the same across the two subsamples, they would lie on the diagonal, and the model would fit. The gray lines reflect the confidence bands around the diagonal. The 95% confidence ellipses for the item parameters are shown in red. ”
+
+Several of them are based on the idea that the item parameters—estimated separately in two groups—should be equal if the model holds. For illustrative purposes, the variable sex is used here but other/additional variables can of course be used.
+
+Andersen’s Likelihood-Ratio Test and Graphical Model Check
+The item parameters should be equal if the model holds and thus be close to the line in the following plot. The ellipses indicate the confidence intervals, and many of them overlap the line indicating good fit.
+
+```{r}
+plotGOF(fitLR,ctrline=list(col="gray"),conf=list(),  tlab = "number",
+        xlab = "Women", ylab = "Men")
+
+```
+
+
+person params 
+
+“Each individual gets its own person parameter. Children who answered the same number of items correctly3 will get the same“person parameter. They are mapped on the same latent trait as the items. For instance, in Fig. 4.3, we could draw another vertical line at a particular  value, which would give us the response probabilities of person v for each item. If the person parameter and an item parameter coincide, this means that this person has a probability of 0.5 to score 1 on this particular item.”
+
+```{r}
+zarppar<-person.parameter(fit2pl1)
+zarppar
+```
+
+The values of the slope (a-parameters) parameters ranged from 1.44 to 1.92. A slope parameter is a measure of how well an item differentiates respondents with different levels of the latent trait. Larger values, or steeper slopes, are better at differentiating theta. A slope also can be interpreted as an indicator of the strength of a relationship between and item and latent trait, with higher slope values corresponding to stronger relationships. Item 6 was the most discriminating items with a slope estimate of 1.92 while Item 3 was the least discriminating item with a slope estimate of 1.44.
+
+Three location parameters (b-parameters) also are listed for each item. Location parameters are interpreted as the value of theta that corresponds to a .5 probability of responding at or above that location on an item. There are m-1 location parameters where m refers to the number of response categories on the response scale. The location parameters indicate that responses covered a wide range of the latenet trait.
+
+Factor loadings can be interpreted as a strength of the relationship between an item and the latent variable (F1). The Communalities (h2) are squared factor loadings and are interpreted as the variance accounted for in an item by the latent trait. All of the items had a substantive relationship (loadings > .50) with the latent trait.
+
+The models are mathematically equal, however, the Rasch Model constrains the Item Discrimination (ai) to 1, while the 1-Parameter logistic model strives to fit the data as much as possible and does not limit the discrimination factor to 1. In the Rasch Model, the model is superior, as it is more concerned with developing the variable that is being used to measure the dimension of interest. Therefore, when constructing an instrument fitting, the Rasch Model would be best, improving the precision of the items.
+
+#2PL 
+
+“The first column contains the item difficulty parameters β i. Since the construct is knowledge characteristics, speaking about difficulty does not make sense. A large β i simply means that the item is located at the upper end of the knowledge characteristics continuum. That is, it allows us to discriminate among persons with high-knowledge characteristics. Conversely, a low item para“meter measures knowledge characteristics at its lower end and, correspondingly, discriminates among persons with low knowledge characteristic. The second column shows the item discrimination parameters α i which reflect the varying ICC slopes.
+In the print output above, the item location parameter of item 22 (first row) is unreasonably low, compared to the other parameters. Reasons for such a heavily outlying parameter are that either the algorithm did not converge or the item violates an assumption”
+“All item parameters look reasonable now.6 Let us do a final itemfit check by computing a χ2-based itemfit statistic called Q 1, following Yen (1981). In general, a significant p-value suggests that the item does not fit”
+
+“Good” discrimination parameters are typically in the range from 0.8 to 2.5 (de Ayala, 2009). Outside this range, the ICCs are either too flat (such items do not discriminate well along the entire continuum) or too steep (such items discriminate only within a very narrow trait range).”
+
+Excerpt From: Patrick Mair. “Modern Psychometrics with R”. Apple Books. 
+
+```{r}
+fit2pl1<-ltm(verbal_data ~ z1)
+summary(fit2pl1)
+
+anova(fitrasch1, fit2pl1)
+
+kable(round((coef(fit2pl1)),3), format = "markdown", digits = 2, row.names = TRUE) %>%
+  kable_styling(bootstrap_options = c("striped", "hover"),
+                full_width = F,
+                font_size = 12,
+                position = "left")%>%
+  column_spec(column = 2, bold = TRUE) %>%  # columns must be specified by number
+  column_spec(column = 5, width = "5cm") %>%
+  row_spec(row = 0, color = "#660033") %>%  # row = 0 allows us to format the header
+  row_spec(row = 2, italic = TRUE) %>%
+  row_spec(row = 3, color = "#104e8b", background = "#d3d3d3") %>%
+  row_spec(row = 4, monospace = TRUE) %>%
+  row_spec(row = 5, underline = TRUE) %>%
+  row_spec(row = 6, strikeout = TRUE)
+#person params
+ppars<-ltm::factor.scores(fit2pl1, resp.patterns=verbal_data)$score.dat[,"z1"]
+ppars
+
+zarppar <- person.parameter(fit2pl1)
+zarppar
+
+
+plot(fit2pl1, type = "ICC", items = 4:7) #ICCcurves
+plot(fit2pl1, type = "IIC", items = 0) #infortmation
+plot(fit2pl1, type = "IIC", items = 8:12) #infortmation
+
+ltm::factor.scores(fit2pl1) #gives pattern of data all possible combinations in those 1000 scores, z1 is your score on x-axis in terms of z-scores 
+person.fit(fit2pl1) # is each persons pattern of data and their corresponding ability est 
+#item.fit(fit2pl1)
+
+```
+#3pl
+
+```{r}
+fit3pl<-tpm(verbal_data)
+round((coef(fit2pl1)),3) 
+```
+
+```{r}
+plot(fit3pl,legend=TRUE)
+```
+
+```{r}
+library(ggplot2)
+coef(fit2pl1, simplify = TRUE) %>%
+  as_tibble() %>% 
+  mutate(item = row.names(coef(fit2pl1, simplify = TRUE))) %>% 
+  ggplot(aes(x = Dffclt  , y = Dscrmn)) +
+  geom_point(size = 3) +
+  ggrepel::geom_text_repel(aes(label = item), size = 6) +
+  labs(
+    x = "Difficulty",
+    y = "Discrimination",
+    title = "Discrimination vs Difficulty"
+  ) +
+  theme_light(
+  )
+```
+
+```{r, message = FALSE}
+verbal_data %>% 
+  apply(2, mean) %>% 
+  enframe() %>% 
+  mutate(animal = fct_reorder(name, value)) %>% 
+  ggplot(aes(x = animal, y = value)) +
+  geom_col() +
+  coord_flip() +
+  scale_y_continuous(labels = scales::percent) +
+  labs(
+    y = "Percent of people that react", x = "Items", title = "Data Overview"
+  )
+```
+
+
+##DOUBT 
+Local independence means that given a person parameter, item responses become independent.
+ 
+
+##Fitting one parameter logistic model
+
+Results show that item S3DoShout is the most difficult, while item S1DoCurse is the easiest item. The model crietia checkers indicate that the 1PL model is bad as it does not allow for discrimination and error amongst items. 
+
+We initially fit the original form of the Rasch models that assumes known discrimination parameter fixed at one. The version of the Rasch model fitted by rasch() in ltm assumes
+equal 
+ination parameters across items but by default estimates its value, i.e., for p
+items α1 = . . . = αp = α. In order to impose the constraint α = 1, the constraint argument
+is used. This argument accepts a two-column matrix where the first column denotes the
+parameter and the second column indicates the value at which the corresponding parameter
+should be fixed. Parameters are fixed under the additive parameterization λi0 + λzm; for
+instance, for p items the numbers 1, . . . , p, in the first column of constraint, correspond to
+parameters λ10, . . . λp0, and the number p + 1 to the discrimination parameter λ.
+
+We will fit the original Rasch model, which fixes the item discrimination (aka a parameter) of all items to 1, to the data. The ltm::rasch() assumes equal a-parameter across items with an estimated value. In order to impose the constraint = 1, the constraint argument is used.
+
+The higher the value of the log-likelihood, the better a model fits a dataset. The log-likelihood value for a given model can range from negative infinity to positive infinity. The actual log-likelihood value for a given model is mostly meaningless, but it's useful for comparing two or more models
+
+The Akaike information criterion (AIC) is an estimator of prediction error and thereby relative quality of statistical models for a given set of data, low AIC values are better. For example, if Model 1 has an AIC value of 730.5 and Model 2 has an AIC value of 456.3, then Model 2 offers a better fit. The absolute values of the AIC are not important.
+
+Bayesian information criterion (BIC) is a criterion for model selection among a finite set of models. When fitting models, it is possible to increase the likelihood by adding parameters, but doing so may result in overfitting. The BIC resolves this problem by introducing a penalty term for the number of parameters in the model. The penalty term is larger in BIC than in AIC. The models can be tested using corresponding BIC values. Lower BIC value indicates lower penalty terms hence a better model.
+
+#fitting 1PL constrained model
+```{r}
+verbal_1 <- rasch(verbal_data, constraint = cbind(length(verbal_data) + 1, 1))
+summary(verbal_1)
+```
+The parameter estimates can be transformed to probability estimates using the coef() method. The last column denotes the probability of a positive response to the ith item for the average individual. The argument order = T indicates the output to sort the items according to the difficulty estimates.
+
+Item Difficulty (bi) is the parameter that determines the manner of which the item behaves along the ability scale. It is determined at the point of median probability i.e. the ability at which 50% of respondents endorse the correct answer.
+
+```{r}
+coef(verbal_1, prob = TRUE, order = TRUE)
+```
+
+```{r}
+#DOUBT 
+#factor scores
+#person fit 
+#item fit
+
+
+help("factor.scores")
+help("psych")
+
+
+class(verbal_1)
+ltm::factor.scores(verbal_1) #gives pattern of data all possible combinations in those 1000 scores, z1 is your score on x-axis in terms of z-scores 
+person.fit(verbal_1) # is each persons pattern of data and their corresponding ability est 
+item.fit(verbal_1)
+#factorscores?   A factor score is a numerical value that indicates a person's relative spacing or standing on a latent factor. range from 3 to -3
+
+
+```
+
+
+
+#Model Checking 
+
+In order to check the fit of the model to the data, the argument GoF.rasch() and margins() can be used. The former argument performs a parametric Bootstrap goodness-of-fit test using Pearson’s Chi-square statistics, while the latter examines the two- and three-way chi-square residual analysis.
+
+The non significant p-value suggests an acceptable fit of the model. The null hypothesis states that the observed data and the model fit with each other (no differences).
+
+In order to check the fit of the model to the data, the GoF.rasch() and margins() functions
+are used. The GoF.rasch() function performs a parametric Bootstrap goodness-of-fit test
+using Pearson’s χ
+2
+statistic. In particular, the null hypothesis states that the observed data
+have been generated under the Rasch model with parameter values the maximum likelihood
+estimates ˆθ. To test this hypothesis B samples are generated under the Rasch model using ˆθ,
+and the Pearson’s χ
+2
+statistic Tb (b = 1, . . . , B) is computed for each data-set; the p-value is then approximated by the number of times Tb ≥ Tobs plus one, divided by B + 1, where Tobs
+denotes the value of the statistic in the original data-set. For the LSAT data this procedure
+yields:
+
+
+
+
+```{r}
+#DOUBT
+# confused by B value 
+GoF.rasch(fit2pl1, B = 50)
+```
+From the above output, using the 3.5 rule of thumb, the value of all two-way combinations are above the cut-off (same way of how statistical hypothesis works) and therefore indicate a bad fit to the two-way margins.
+
+These residuals are calculated by constructing all possible 2 × 2 contingency tables for the
+available items and checking the model fit in each cell using the Pearson’s χ
+2
+statistic. The
+print() method for class margins returns the pairs or triplets of items with the three (this
+number is controlled by the nprint argument) highest residual values for each combinations
+of responses (i.e., for each cell of the contingency table). Using as a rule of thumb the value
+3.5, we observe that the constrained version of the Rasch model provides a good fit to the
+two-way margins. We continue by examining the fit to the three-way margins, which are
+constructed analogously:
+
+```{r}
+margins(verbal_1)
+```
+fitting an unconstrained model 
+
+```{r}
+verbal_unconstrained <- rasch(verbal_data)
+summary(verbal_unconstrained)
+anova(verbal_3,fit2pl1)
+
+#By comparing model summary of the constrained and unconstrained version, the latter is more suitable for the LSAT data due to its smaller AIC and BIC. We can double check thie result by testing the unconstrained model fitto the three-way margins, which yields a problematic fit with the constrained model.
+margins(verbal_unconstrained, type = "three-way", nprint = 2)
+```
+Having seen this it makes sense to try out a 2 or 3 PL model. Finally, we investigate two more possible extensions of the unconstrained Rasch model, the two-parameter logistic model that assumes a different discrimination parameter per item, and Rasch model that incorporates a guessing parameter.
+
+Two-parameter model can also be fitted with ltm() The formula of ltm() is two-sided, where its left is either a data frame or a matrix, and its right allows only z1 and/or z2 latent variables with the latter one serves in the case of interaction.
+
+```{r}
+verbal_2 <- ltm(verbal_data ~ z1, IRT.param = TRUE)
+summary(verbal_2)
+anova(verbal_1, verbal_2)
+```
+
+Now, we try a 3PL
+
+```{r}
+verbal_3 <- tpm(verbal_data, type = "rasch", max.guessing = 1)
+summary(verbal_3)
+anova(verbal_3, verbal_2)
+```
+It seems like one PL unconstrained is the way to go. We can then produce the Item Characteristic, the Item Information, and the Test Information Curves of the unconstrained Rasch with plot().
+
+The argument information() produces the area under the Test or Item Information Curves in a specified interval. From the test information curve,the items asked in LSAT mainly provide information for respondents with low ability.
+
+In particular, the amount of Test Information for ability levels in the interval (-4 - 0) is almost 60%, and the item that seems to distinguish between respondents with higher ability levels is the third one.
+
+
+```{r}
+par(mfrow = c(2, 2)) #mar to adjust the margin
+
+#Item characterisrics curve by default
+plot(verbal_unconstrained, legend = TRUE, cx = "bottomright", lwd = 2, 
+     cex.main = 1.5, cex.lab = 1.3, cex = 0.6)
+
+#Item Information Curve
+plot(verbal_2, type = "IIC", annot = F, items = NULL, lwd = 2, 
+     cex.main = 1.5, cex.lab = 1.3) #items = NULL to plot all items 
+
+plot(verbal_2, type = "IIC", items = 0, lwd = 2,
+     cex.main = 1.5, cex.lab = 1.3) #items = NULL to plot Item Information Curve
+
+plot(0:1, 0:1, type = "n", ann = FALSE, axes = FALSE)
+
+info1 <- information(verbal_2, c(-4, 0)) #Item information on the negative area of theta (-4 to 0)
+info2 <- information(verbal_2, c(0, 4)) #Item information on the positive area of theta (0 to 4)
+text(0.5, 0.5, labels = paste("Total Information:", round(info1$InfoTotal, 3),
+                               "\n\nInformation in (-4, 0):", round(info1$InfoRange, 3),
+                               paste("(", round(100 * info1$PropRange, 2), "%)", sep = ""),
+                               "\n\nInformation in (0, 4):", round(info2$InfoRange, 3),
+                               paste("(", round(100 * info2$PropRange, 2), "%)", sep = "")))
+```
+A person-item map displays the location of item (and threshold) parameters as well as the distribution of person parameters.along the latent dimension. Person-item maps are useful to compare the range and position of the item measure distribution (lower panel) to the range and position of the person measure distribution (upper panel). Items should ideally be located along the whole scale to meaningfully measure the ‘ability’ of all persons. (From ?plotPImap)
+
+```{r}
+plotPImap(fitrasch1, cex.gen = .55, sorted = TRUE)
+```
+
+
+
+
